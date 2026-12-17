@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -18,10 +17,6 @@ import (
 
 // MCPPath is where the streamable HTTP endpoint is served.
 const MCPPath = "/mcp"
-
-// sessionTimeout closes abandoned sessions in a long-running server. Only
-// POSTs reset it, so a client idle this long gets a 404 and initializes again.
-const sessionTimeout = 30 * time.Minute
 
 // ValidateAllowedHost rejects values for --allowed-host that can't be a Host
 // header, such as a URL pasted from a proxy's configuration: net.SplitHostPort
@@ -60,7 +55,14 @@ func HTTPHandler(server *mcp.Server, extraHosts []string) http.Handler {
 	isAllowed := func(host string) bool { return isLoopback(host) || slices.Contains(allowed, host) }
 	streamable := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return server },
-		&mcp.StreamableHTTPOptions{DisableLocalhostProtection: true, SessionTimeout: sessionTimeout},
+		// Stateless: every tool is a one-shot read, and the server never sends
+		// requests or notifications of its own. The SDK serves protocol
+		// 2026-07-28 (server/discover, sessionless requests) over HTTP only in
+		// this mode; a stateful handler advertises just the older versions, and
+		// a client that speaks only 2026-07-28, such as ChatGPT's connector
+		// setup, then gives up. Older clients still initialize as before, but
+		// get no Mcp-Session-Id, and GET and DELETE answer 405.
+		&mcp.StreamableHTTPOptions{DisableLocalhostProtection: true, Stateless: true},
 	)
 	mux := http.NewServeMux()
 	if os.Getenv(ProtocolTraceEnv) == "1" {

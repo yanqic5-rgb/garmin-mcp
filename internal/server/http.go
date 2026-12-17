@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -62,7 +63,11 @@ func HTTPHandler(server *mcp.Server, extraHosts []string) http.Handler {
 		&mcp.StreamableHTTPOptions{DisableLocalhostProtection: true, SessionTimeout: sessionTimeout},
 	)
 	mux := http.NewServeMux()
-	mux.Handle(MCPPath, streamable)
+	if os.Getenv(ProtocolTraceEnv) == "1" {
+		mux.Handle(MCPPath, traceProtocol(streamable))
+	} else {
+		mux.Handle(MCPPath, streamable)
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isAllowed(hostname(r.Host)) {
 			http.Error(w, "Host not allowed; pass --allowed-host to accept it", http.StatusForbidden)

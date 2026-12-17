@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "steps": {
+    "build": {
+      "commands": [
+        "...",
+        "sh scripts/install-tunnel-client.sh"
+      ]
+    }
+  },
+  "deploy": {
+    "startCommand": "sh scripts/start-with-tunnel.sh"
+  }
+}
